@@ -1,124 +1,128 @@
-#include <stdio.h>
-#include <stdlib.h>
+#include <stdio.h>   // ввод-вывод: printf, scanf
+#include <stdlib.h>  // динамическая память: malloc, free
 
+// Функция считает число сочетаний C(n, k)
 unsigned long long comb(int n, int k) {
-    if (k < 0 || k > n) {
-        return 0;
+    if (k < 0 || k > n) {                 // если k вне границ [0..n]
+        return 0;                         // таких сочетаний нет
     }
-    if (k > n - k) {
-        k = n - k;
+    if (k > n - k) {                      // используем симметрию C(n, k) = C(n, n-k)
+        k = n - k;                        // уменьшаем число шагов цикла
     }
-    unsigned long long res = 1;
-    for (int i = 1; i <= k; i++) {
-        res = res * (n - k + i) / i;
+    unsigned long long res = 1;           // накапливаем результат (C(n, 0) = 1)
+    for (int i = 1; i <= k; i++) {        // идем по множителям от 1 до k
+        res = res * (n - k + i) / i;      // пошагово умножаем и делим без переполнения
     }
-    return res;
+    return res;                           // возвращаем готовое C(n, k)
 }
 
+// Пункт 1: строит сочетание (в массив out) по его 1-based номеру rank
 void unrank_combination(int n, int k, unsigned long long rank, int *out) {
-    unsigned long long rem = rank - 1;
-    int next_val = 1;
+    unsigned long long rem = rank - 1;    // переводим номер в 0-индексацию (сколько вариантов левее)
+    int next_val = 1;                     // минимальное число, которое еще можно поставить
 
-    for (int i = 0; i < k; i++) {
-        for (int x = next_val; x <= n - (k - 1 - i); x++) {
-            unsigned long long count = comb(n - x, k - 1 - i);
-            if (rem < count) {
-                out[i] = x;
-                next_val = x + 1;
-                break;
+    for (int i = 0; i < k; i++) {         // заполняем позиции сочетания слева направо
+        for (int x = next_val; x <= n - (k - 1 - i); x++) { // перебираем кандидата x для места i
+            unsigned long long count = comb(n - x, k - 1 - i); // сколько сочетаний начинается с этого x
+            if (rem < count) {            // если искомое сочетание внутри текущего блока
+                out[i] = x;               // фиксируем число x на позиции i
+                next_val = x + 1;         // следующее число должно быть строго больше x
+                break;                    // переходим к следующей позиции i + 1
             }
-            rem -= count;
+            rem -= count;                 // иначе пропускаем весь блок и уменьшаем остаток
         }
     }
 }
 
+// Пункт 2: находит 1-based номер для заданного сочетания c
 unsigned long long rank_combination(int n, int k, const int *c) {
-    unsigned long long rank = 1;
-    int prev = 0;
+    unsigned long long rank = 1;          // нумерация с 1, начинаем с первого места
+    int prev = 0;                         // предыдущий элемент сочетания (для i=0 равен 0)
 
-    for (int i = 0; i < k; i++) {
-        for (int x = prev + 1; x < c[i]; x++) {
-            rank += comb(n - x, k - 1 - i);
+    for (int i = 0; i < k; i++) {         // идем по элементам сочетания слева направо
+        for (int x = prev + 1; x < c[i]; x++) { // перебираем все числа x меньше текущего c[i]
+            rank += comb(n - x, k - 1 - i); // прибавляем размеры всех пропущенных блоков
         }
-        prev = c[i];
+        prev = c[i];                      // обновляем границу для следующей позиции
     }
-    return rank;
+    return rank;                          // возвращаем итоговый номер
 }
 
+// Проверка, что введенный массив — корректное сочетание
 int is_valid_combination(int n, int k, const int *c) {
-    for (int i = 0; i < k; i++) {
-        if (c[i] < 1 || c[i] > n) {
-            return 0;
+    for (int i = 0; i < k; i++) {         // проверяем каждый элемент
+        if (c[i] < 1 || c[i] > n) {       // число должно быть в диапазоне от 1 до n
+            return 0;                     // ошибка валидации
         }
-        if (i > 0 && c[i] <= c[i - 1]) {
-            return 0;
+        if (i > 0 && c[i] <= c[i - 1]) {  // элементы должны идти строго по возрастанию
+            return 0;                     // ошибка: повтор или нарушение порядка
         }
     }
-    return 1;
+    return 1;                             // все проверки пройдены
 }
 
 int main(void) {
-    int mode, n, k;
+    int mode, n, k;                       // режим работы (1 или 2) и параметры C(n, k)
 
     printf("1 - сочетание по номеру\n");
     printf("2 - номер по сочетанию\n");
     printf("Выберите пункт: ");
-    if (scanf("%d", &mode) != 1) {
-        return 1;
+    if (scanf("%d", &mode) != 1) {        // считываем выбор пользователя
+        return 1;                         // выход при некорректном вводе
     }
 
     printf("Введите n и k: ");
-    if (scanf("%d %d", &n, &k) != 2 || n <= 0 || k < 0 || k > n) {
+    if (scanf("%d %d", &n, &k) != 2 || n <= 0 || k < 0 || k > n) { // проверяем 0 <= k <= n и n > 0
         printf("Ошибка: нужно 0 <= k <= n и n > 0.\n");
         return 1;
     }
 
-    unsigned long long total = comb(n, k);
-    int *arr = NULL;
-    if (k > 0) {
-        arr = malloc((size_t)k * sizeof(int));
-        if (!arr) {
+    unsigned long long total = comb(n, k); // считаем общее количество сочетаний
+    int *arr = NULL;                      // указатель под массив сочетания из k чисел
+    if (k > 0) {                          // выделяем память, только если k > 0
+        arr = malloc((size_t)k * sizeof(int)); // просим память под k целых чисел
+        if (!arr) {                       // проверяем, что память выделилась
             return 1;
         }
     }
 
-    if (mode == 1) {
+    if (mode == 1) {                      // РЕЖИМ 1: по номеру -> сочетание
         unsigned long long rank;
         printf("Введите номер (от 1 до %llu): ", total);
-        if (scanf("%llu", &rank) != 1 || rank < 1 || rank > total) {
+        if (scanf("%llu", &rank) != 1 || rank < 1 || rank > total) { // проверяем границы номера
             printf("Ошибка: номер вне диапазона.\n");
-            free(arr);
+            free(arr);                    // освобождаем память перед выходом
             return 1;
         }
 
-        unrank_combination(n, k, rank, arr);
+        unrank_combination(n, k, rank, arr); // вычисляем сочетание в массив arr
         printf("Сочетание: ");
-        for (int i = 0; i < k; i++) {
-            printf("%d%c", arr[i], (i + 1 == k) ? '\n' : ' ');
+        for (int i = 0; i < k; i++) {     // выводим элементы через пробел
+            printf("%d%c", arr[i], (i + 1 == k) ? '\n' : ' '); // после последнего ставим перенос строки
         }
-        if (k == 0) {
+        if (k == 0) {                     // отдельный вывод для пустого сочетания C(n, 0)
             printf("(пустое)\n");
         }
-    } else if (mode == 2) {
+    } else if (mode == 2) {               // РЕЖИМ 2: по сочетанию -> номер
         printf("Введите %d чисел по возрастанию (от 1 до %d): ", k, n);
-        for (int i = 0; i < k; i++) {
+        for (int i = 0; i < k; i++) {     // считываем k элементов сочетания
             if (scanf("%d", &arr[i]) != 1) {
                 free(arr);
                 return 1;
             }
         }
-        if (!is_valid_combination(n, k, arr)) {
+        if (!is_valid_combination(n, k, arr)) { // проверяем возрастание и границы [1..n]
             printf("Ошибка: элементы должны строго возрастать и быть в [1, %d].\n", n);
             free(arr);
             return 1;
         }
 
-        unsigned long long rank = rank_combination(n, k, arr);
-        printf("Номер сочетания: %llu\n", rank);
+        unsigned long long rank = rank_combination(n, k, arr); // вычисляем номер сочетания
+        printf("Номер сочетания: %llu\n", rank);               // печатаем результат
     } else {
-        printf("Ошибка: выберите 1 или 2.\n");
+        printf("Ошибка: выберите 1 или 2.\n"); // если ввели не 1 и не 2
     }
 
-    free(arr);
-    return 0;
+    free(arr);                            // освобождаем выделенную через malloc память
+    return 0;                             // успешное завершение программы
 }
